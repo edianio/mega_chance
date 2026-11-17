@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#165c42">
+    <meta name="description" content="Monte seu arranjo da Mega-Sena com cartões únicos e uma estratégia para reduzir sobreposições.">
+    <title>Mega Chance · Gerador de jogos</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23165c42'/%3E%3Cpath d='M32 32C6 34 13 6 27 17L32 23L37 17C51 6 58 34 32 32C58 30 51 58 37 47L32 41L27 47C13 58 6 30 32 32Z' fill='%23d4e9a9'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script src="algorithm.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-clover" viewBox="0 0 32 32"><path d="M16 16C-1 18 4-1 13 7l3 5 3-5c9-8 14 11-3 9 17-2 12 17 3 9l-3-5-3 5C4 33-1 14 16 16Z" fill="currentColor"/></symbol>
+      <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-3 6-6s4-6 6-6h3m-4-4 4 4-4 4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h4"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+      <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></symbol>
+    </svg>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="./index.html" aria-label="Mega Chance, início"><span class="brand-icon"><svg><use href="#i-clover"/></svg></span><span>mega<span class="brand-light">chance</span><span class="brand-dot">.</span></span></a>
+        <span class="header-note"><span class="status-dot"></span> Seu bolão, bem organizado</span>
+      </header>
+
+      <main>
+        <section class="intro" aria-labelledby="page-title">
+          <p class="eyebrow">MENOS REPETIÇÃO. MAIS POSSIBILIDADES.</p>
+          <h1 id="page-title">Bons jogos começam<br>com <span>boas combinações.</span></h1>
+          <p>Monte seu arranjo da Mega-Sena em poucos cliques.<br class="desktop-break"> Cartões únicos, números organizados e tudo pronto para compartilhar.</p>
+          <div class="intro-decoration" aria-hidden="true"><span>07</span><span>28</span><span>53</span><svg><use href="#i-spark"/></svg></div>
+        </section>
+
+        <section class="configuration" aria-labelledby="configuration-title">
+          <div class="panel-heading"><div class="heading-with-step"><span class="step">01</span><h2 id="configuration-title">Configure seus jogos</h2></div><span class="lottery-badge"><span class="status-dot"></span> MEGA-SENA</span></div>
+          <form id="generator-form">
+            <div class="form-fields">
+              <div class="field"><label for="card-count">Quantidade de cartões</label><div class="stepper"><button type="button" id="decrease-count" aria-label="Diminuir quantidade de cartões">−</button><input id="card-count" name="count" type="number" min="1" max="10000" step="1" value="10" inputmode="numeric" required aria-describedby="count-help"><button type="button" id="increase-count" aria-label="Aumentar quantidade de cartões">+</button></div><p class="field-help" id="count-help">De 1 a 10.000 cartões por arranjo.</p></div>
+              <div class="field"><label for="number-count">Números por cartão</label><div class="select-wrap"><select id="number-count" name="numbers" aria-describedby="numbers-help"><option value="6">6 números</option><option value="7">7 números</option><option value="8">8 números</option><option value="9">9 números</option><option value="10">10 números</option><option value="11">11 números</option><option value="12">12 números</option><option value="13">13 números</option><option value="14">14 números</option><option value="15">15 números</option><option value="16">16 números</option><option value="17">17 números</option><option value="18">18 números</option><option value="19">19 números</option><option value="20">20 números</option></select><span aria-hidden="true">⌄</span></div><p class="field-help" id="numbers-help">Dezenas de 01 a 60, sem repetir no cartão.</p></div>
+              <button class="button button-primary generate-button" id="generate-button" type="submit"><svg class="icon"><use href="#i-shuffle"/></svg><span>Gerar cartões</span><svg class="icon button-arrow"><use href="#i-arrow"/></svg></button>
+            </div>
+            <div class="strategy-field"><div><label for="strategy">Estratégia do arranjo</label><p id="strategy-help">Com 6 números, todos os arranjos de cartões únicos têm a mesma chance de sena.</p></div><div class="select-wrap strategy-select"><select id="strategy" name="strategy" aria-describedby="strategy-help"><option value="coverage">Reduzir sobreposição</option><option value="random">Aleatório sem repetição</option></select><span aria-hidden="true">⌄</span></div></div>
+            <p id="form-error" class="form-error" role="alert" hidden></p>
+            <div class="form-footer"><span><svg class="icon"><use href="#i-check"/></svg> Nenhuma combinação completa repetida neste arranjo</span><span>Geração local no seu navegador</span></div>
+          </form>
+        </section>
+
+        <aside class="cost-summary" aria-label="Custo do arranjo"><div><span class="cost-label">VALOR TOTAL DO ARRANJO</span><p id="cost-breakdown">10 cartões × R$ 6,00 por cartão</p><span class="price-source">Base de R$ 6,00 por aposta simples · <a href="https://loterias.caixa.gov.br/Paginas/Mega-Sena.aspx" target="_blank" rel="noreferrer">CAIXA, consultada em 17/11/2026 ↗</a><br>Preço das apostas, sem eventual tarifa de serviço do bolão.</span></div><strong id="total-cost" aria-live="polite">R$ 60,00</strong></aside>
+
+        <section class="draw-schedule" aria-labelledby="draw-schedule-title">
+          <div class="draw-schedule-heading">
+            <h2 id="draw-schedule-title">Quando são os sorteios?</h2>
+            <span>Horário de Brasília</span>
+          </div>
+          <ul class="draw-days" aria-label="Dias e horários regulares da Mega-Sena">
+            <li><strong>Terças-feiras</strong><span>A partir das <time datetime="21:00">21h</time></span></li>
+            <li><strong>Quintas-feiras</strong><span>A partir das <time datetime="21:00">21h</time></span></li>
+            <li><strong>Domingos</strong><span>A partir das <time datetime="11:00">11h</time></span></li>
+          </ul>
+          <p class="draw-intervals">Intervalos entre as datas: <strong>2 dias</strong> de terça a quinta, <strong>3 dias</strong> de quinta a domingo e <strong>2 dias</strong> de domingo a terça.</p>
+          <p class="draw-source">Calendário regular consultado em 17/11/2026. Confira alterações e concursos especiais no <a href="https://loterias.caixa.gov.br/Paginas/regras-sorteios.aspx" target="_blank" rel="noreferrer">calendário oficial da CAIXA ↗</a>.</p>
+        </section>
+
+        <section class="results" aria-labelledby="results-title" aria-busy="false">
+          <div class="results-heading"><div><div class="heading-with-step"><span class="step">02</span><h2 id="results-title">Seus cartões</h2><span id="result-badge" class="count-badge" hidden></span></div><p id="result-description">Seu próximo arranjo aparece aqui.</p></div><div class="result-actions"><button class="button button-secondary" id="copy-all" type="button" disabled><svg class="icon"><use href="#i-copy"/></svg> Copiar</button><button class="button button-secondary" id="download" type="button" disabled><svg class="icon"><use href="#i-download"/></svg> Baixar .txt</button><button class="button button-icon" id="print" type="button" aria-label="Imprimir cartões" title="Imprimir cartões" disabled><svg class="icon"><use href="#i-print"/></svg></button></div></div>
+          <div id="empty-state" class="empty-state"><div class="empty-ticket" aria-hidden="true"><div class="empty-ticket-heading"><svg><use href="#i-clover"/></svg><span></span></div><div class="empty-balls"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="empty-ticket-line"></div></div><h3>Um novo arranjo espera por você</h3><p>Escolha a quantidade de cartões e de números.<br>Depois, é só clicar em <strong>Gerar cartões</strong>.</p><span class="empty-caption"><svg class="icon"><use href="#i-spark"/></svg> Cada cartão, uma combinação diferente</span></div>
+          <div id="coverage-summary" class="coverage-summary" hidden></div>
+          <div id="cards-grid" class="cards-grid"></div>
+          <nav id="pagination" class="pagination" aria-label="Paginação dos cartões" hidden><span id="page-info"></span><div><button id="previous-page" type="button" class="button button-secondary">← Anterior</button><button id="next-page" type="button" class="button button-secondary">Próxima →</button></div></nav>
+          <p class="result-footnote" id="result-footnote" hidden><svg class="icon"><use href="#i-check"/></svg> Números em ordem crescente. Combinações completas verificadas, sem duplicatas.</p>
+        </section>
+
+        <details class="strategy-notes"><summary><span><svg class="icon"><use href="#i-spark"/></svg> Qual é a estratégia por trás dos cartões?</span><span class="details-plus" aria-hidden="true">+</span></summary><div class="notes-content"><p><strong>O foco é cobrir mais resultados possíveis da sena.</strong> Cada combinação de seis números tem a mesma probabilidade: 1 em 50.063.860. Números “quentes”, “atrasados”, sequências e equilíbrio entre pares e ímpares não tornam uma combinação específica mais provável.</p><p>Com <strong>6 números</strong>, gerar cartões diferentes já maximiza a chance de sena para essa quantidade de apostas. Com <strong>7 a 20 números</strong>, cada cartão contém várias combinações de seis dezenas. O modo <strong>Reduzir sobreposição</strong> testa alternativas e favorece cartões que repetem menos dessas combinações entre si.</p><p>Esse modo usa uma heurística: não comprova a melhor solução global, não garante prêmio e não otimiza especificamente quadra ou quina. Compara até 32 candidatos por cartão com até 256 cartões anteriores. Para arranjos com até 2 milhões de apostas simples, mostramos a cobertura e a chance exatas; acima disso, apenas um limite superior identificado.</p><p>Marcar mais números também aumenta o custo proporcionalmente à quantidade de apostas simples. Para o mesmo orçamento, cartões simples distintos já aproveitam toda a cobertura de sena possível, desconsiderando tarifas. A unicidade vale para o arranjo atual; um novo arranjo pode repetir jogos de gerações anteriores.</p><p class="sources">Fontes: <a href="https://loterias.caixa.gov.br/Paginas/Mega-Sena.aspx" target="_blank" rel="noreferrer">Regras e probabilidades da CAIXA ↗</a><a href="https://caixanoticias.caixa.gov.br/Paginas/Not%C3%ADcias/2024/12-DEZEMBRO/Mega-da-Virada-2024-conheca-os-numeros-mais-sorteados-da-historia-do-concurso-especial-.aspx" target="_blank" rel="noreferrer">Explicação estatística da CAIXA ↗</a></p></div></details>
+      </main>
+      <footer class="site-footer"><span>mega<span class="brand-light">chance</span><span class="brand-dot">.</span><span class="footer-divider">/</span> Feito para organizar possibilidades.</span><span>Gerador independente · Não registra apostas</span></footer>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div class="sr-only" id="generation-status" role="status" aria-live="polite"></div>
+    <noscript><p class="noscript-message">Ative o JavaScript do navegador para gerar seus cartões.</p></noscript>
+  </body>
+</html>

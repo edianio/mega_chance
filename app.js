@@ -5,9 +5,15 @@ const $ = (id) => document.getElementById(id);
 const integer = new Intl.NumberFormat("pt-BR");
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 8 });
+const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const listing = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+const STRATEGIES = { coverage: "Reduzir sobreposição", random: "Aleatório sem repetição" };
+const RESULT_ACTIONS = ["copy-all", "download", "print", "clear"];
+const STORAGE_KEY = "mega-chance:arranjo";
 const PAGE_SIZE = 24;
 let cards = [];
 let arrangement = null;
+let check = null;
 let currentPage = 0;
 let toastTimeout;
 let generating = false;
@@ -54,8 +60,19 @@ function icon(name) {
   return svg;
 }
 
+function numbersText(numbers, separator = " - ") {
+  return numbers.map((number) => String(number).padStart(2, "0")).join(separator);
+}
+
 function cardText(card, index) {
-  return `Cartão ${String(index + 1).padStart(3, "0")}: ${card.map((number) => String(number).padStart(2, "0")).join(" - ")}`;
+  return `Cartão ${String(index + 1).padStart(3, "0")}: ${numbersText(card)}`;
+}
+
+function prizesText(prizes) {
+  const parts = [["sena", "senas"], ["quina", "quinas"], ["quadra", "quadras"]]
+    .filter(([tier]) => prizes[tier] > 0)
+    .map(([tier, plural]) => `${integer.format(prizes[tier])} ${prizes[tier] === 1 ? tier : plural}`);
+  return listing.format(parts);
 }
 
 function createCard(card, index, animate) {
@@ -81,11 +98,26 @@ function createCard(card, index, animate) {
     const ball = document.createElement("li");
     ball.className = "number-ball";
     ball.textContent = String(number).padStart(2, "0");
+    if (check?.draw.includes(number)) {
+      ball.classList.add("is-hit");
+      const hit = document.createElement("span");
+      hit.className = "sr-only";
+      hit.textContent = " (sorteada)";
+      ball.append(hit);
+    }
     numbers.append(ball);
   }
   const footer = document.createElement("p");
   footer.className = "game-card-footer";
-  footer.append(icon("check"), `${card.length} dezenas · cartão exclusivo neste arranjo`);
+  if (check) {
+    const hits = check.result.hits[index];
+    const prizes = prizesText(engine.prizesFor(card.length, hits));
+    article.classList.toggle("is-winner", prizes !== "");
+    if (prizes) footer.append(icon("check"));
+    footer.append(`${hits} ${hits === 1 ? "acerto" : "acertos"}${prizes ? ` · ${prizes}` : ""}`);
+  } else {
+    footer.append(icon("check"), `${card.length} dezenas · cartão exclusivo neste arranjo`);
+  }
   article.append(header, numbers, footer);
   return article;
 }
@@ -94,7 +126,10 @@ function renderCards(all = false) {
   const start = all ? 0 : currentPage * PAGE_SIZE;
   const end = all ? cards.length : Math.min(start + PAGE_SIZE, cards.length);
   const fragment = document.createDocumentFragment();
-  for (let i = start; i < end; i += 1) fragment.append(createCard(cards[i], i, !all));
+  for (let i = start; i < end; i += 1) {
+    const index = check ? check.order[i] : i;
+    fragment.append(createCard(cards[index], index, !all));
+  }
   $("cards-grid").replaceChildren(fragment);
   $("pagination").hidden = cards.length <= PAGE_SIZE;
   $("page-info").textContent = `${integer.format(start + 1)}–${integer.format(end)} de ${integer.format(cards.length)} cartões`;
@@ -132,7 +167,7 @@ function renderCoverage(coverage) {
   const note = document.createElement("p");
   note.textContent = coverage.exact
     ? "Chance por concurso, calculada pelas combinações de seis dezenas realmente cobertas. Não inclui quadra ou quina."
-    : "Este arranjo supera 2 milhões de apostas simples. O limite desconsidera sobreposições e pode ser maior que a chance real.";
+    : "Este arranjo supera 20 milhões de apostas simples. O limite desconsidera sobreposições e pode ser maior que a chance real.";
   summary.append(note);
   summary.hidden = false;
 }
@@ -143,13 +178,14 @@ function exportText() {
     "MEGA CHANCE — ARRANJO DE JOGOS",
     `Gerado em: ${arrangement.date.toLocaleString("pt-BR")}`,
     `Cartões: ${integer.format(cards.length)} | Números por cartão: ${arrangement.size}`,
-    `Estratégia: ${arrangement.strategy === "coverage" ? "Reduzir sobreposição (heurística)" : "Aleatório sem repetição"}`,
+    `Estratégia: ${STRATEGIES[arrangement.strategy]}${arrangement.strategy === "coverage" ? " (heurística)" : ""}`,
     `Valor por cartão: ${money(arrangement.cost.cardCostCents)}`,
     `Valor total: ${money(arrangement.cost.totalCents)} (sem tarifa de serviço)` ,
     "Preço-base: R$ 6,00 por aposta simples. Fonte: CAIXA, consulta em 17/11/2026.",
     coverage.exact
       ? `Combinações de seis únicas: ${integer.format(coverage.unique)} | Chance de sena: ${percent.format(coverage.unique / coverage.totalOutcomes)}`
       : `Limite superior da chance de sena: ${percent.format(coverage.upperBound / coverage.totalOutcomes)} (cobertura exata não calculada)`,
+    ...(check ? [`Resultado conferido: ${numbersText(check.draw)} | ${prizesText(check.result) || "nenhum cartão premiado"}`] : []),
     "", ...cards.map(cardText), "",
     "Cartões completos distintos dentro deste arranjo. A geração não registra apostas.",
   ];
@@ -181,6 +217,89 @@ async function copyText(text, success) {
   }
 }
 
+function saveArrangement() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ strategy: arrangement.strategy, date: arrangement.date.toISOString(), cards }));
+    return true;
+  } catch {
+    // Sem espaço ou armazenamento bloqueado: não deixa um arranjo antigo passar pelo atual.
+    forgetArrangement();
+    return false;
+  }
+}
+
+function forgetArrangement() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* armazenamento indisponível */ }
+}
+
+function restoreArrangement() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!saved) return false;
+    const coverage = engine.analyzeCoverage(saved.cards);
+    const size = saved.cards[0].length;
+    const date = new Date(saved.date);
+    const unique = new Set(saved.cards.map(String)).size === saved.cards.length;
+    if (!unique || !Object.hasOwn(STRATEGIES, saved.strategy) || Number.isNaN(date.getTime())) return false;
+    arrangement = { size, strategy: saved.strategy, cost: engine.arrangementCost(saved.cards.length, size), coverage, date };
+    cards = saved.cards;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resetCheck() {
+  check = null;
+  $("draw-input").value = "";
+  $("draw-input").removeAttribute("aria-invalid");
+  $("check-error").hidden = true;
+  $("check-result").textContent = "";
+  $("clear-check").hidden = true;
+}
+
+function showArrangement(saved) {
+  const { size, strategy, coverage, date } = arrangement;
+  currentPage = 0;
+  resetCheck();
+  $("empty-state").hidden = true;
+  $("result-badge").textContent = `${integer.format(cards.length)} ${cards.length === 1 ? "jogo único" : "jogos únicos"}`;
+  $("result-badge").hidden = false;
+  $("result-description").textContent = `${size} números por cartão · ${STRATEGIES[strategy]} · Gerado em ${dateTime.format(date)}`;
+  $("save-status").textContent = saved
+    ? "Arranjo salvo neste navegador."
+    : "Não foi possível salvar neste navegador: baixe o .txt para não perder os cartões.";
+  $("result-footnote").hidden = false;
+  $("check-form").hidden = false;
+  RESULT_ACTIONS.forEach((id) => { $(id).disabled = false; });
+  updateGenerateLabel();
+  renderCoverage(coverage);
+  renderCards();
+}
+
+function clearArrangement() {
+  forgetArrangement();
+  cards = [];
+  arrangement = null;
+  currentPage = 0;
+  resetCheck();
+  ["result-badge", "result-footnote", "check-form", "coverage-summary", "pagination"].forEach((id) => { $(id).hidden = true; });
+  RESULT_ACTIONS.forEach((id) => { $(id).disabled = true; });
+  $("cards-grid").replaceChildren();
+  $("result-description").textContent = "Seu próximo arranjo aparece aqui.";
+  $("empty-state").hidden = false;
+  updateGenerateLabel();
+}
+
+function updateGenerateLabel() {
+  $("generate-button").querySelector("span").textContent = cards.length ? "Gerar novo arranjo" : "Gerar cartões";
+}
+
+function scrollToResults() {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("results-title").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+}
+
 $("generator-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (generating || !event.currentTarget.reportValidity()) return;
@@ -195,6 +314,8 @@ $("generator-form").addEventListener("submit", async (event) => {
   $("generate-button").querySelector("span").textContent = "Montando seu arranjo…";
   $("generation-status").textContent = "Gerando cartões e calculando a cobertura.";
   const controls = event.currentTarget.querySelectorAll("button,input,select");
+  const focused = document.activeElement;
+  let generatedNow = false;
   controls.forEach((control) => { control.disabled = true; });
   await new Promise((resolve) => setTimeout(resolve, 40));
   try {
@@ -202,15 +323,8 @@ $("generator-form").addEventListener("submit", async (event) => {
     const coverage = engine.analyzeCoverage(generated);
     cards = generated;
     arrangement = { size, strategy, cost: engine.arrangementCost(count, size), coverage, date: new Date() };
-    currentPage = 0;
-    $("empty-state").hidden = true;
-    $("result-badge").textContent = `${integer.format(count)} ${count === 1 ? "jogo único" : "jogos únicos"}`;
-    $("result-badge").hidden = false;
-    $("result-description").textContent = `${size} números por cartão · ${strategy === "coverage" ? "Reduzir sobreposição" : "Aleatório sem repetição"}`;
-    $("result-footnote").hidden = false;
-    ["copy-all", "download", "print"].forEach((id) => { $(id).disabled = false; });
-    renderCoverage(coverage);
-    renderCards();
+    showArrangement(saveArrangement());
+    generatedNow = true;
     $("generation-status").textContent = `${integer.format(count)} cartões únicos gerados. Valor total: ${money(arrangement.cost.totalCents)}.`;
   } catch (error) {
     $("form-error").textContent = error instanceof RangeError ? error.message : "Não foi possível gerar os cartões. Tente novamente em um navegador atualizado.";
@@ -221,8 +335,11 @@ $("generator-form").addEventListener("submit", async (event) => {
     controls.forEach((control) => { control.disabled = false; });
     document.body.classList.remove("busy");
     results.setAttribute("aria-busy", "false");
-    $("generate-button").querySelector("span").textContent = cards.length ? "Gerar novo arranjo" : "Gerar cartões";
+    updateGenerateLabel();
     updateConfiguration();
+    // Desativar os controles tira o foco de quem navega pelo teclado.
+    if (document.activeElement === document.body) focused?.focus({ preventScroll: true });
+    if (generatedNow) scrollToResults();
   }
 });
 
@@ -247,13 +364,56 @@ $("download").addEventListener("click", () => {
   notify("Arquivo do arranjo preparado.");
 });
 $("print").addEventListener("click", () => window.print());
+$("clear").addEventListener("click", () => {
+  if (!window.confirm("Apagar este arranjo? Os cartões não poderão ser recuperados.")) return;
+  clearArrangement();
+  $("generate-button").focus();
+  notify("Arranjo apagado.");
+});
+$("check-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const typed = $("draw-input").value;
+  resetCheck();
+  $("draw-input").value = typed;
+  currentPage = 0;
+  try {
+    const draw = engine.parseDraw(typed);
+    const result = engine.checkCards(cards, draw);
+    const order = cards.map((_, index) => index).sort((a, b) => result.hits[b] - result.hits[a]);
+    check = { draw, result, order };
+    $("draw-input").value = numbersText(draw, " ");
+    $("clear-check").hidden = false;
+    $("check-result").textContent = `Resultado ${numbersText(draw)}: ` + (result.winners
+      ? `${integer.format(result.winners)} ${result.winners === 1 ? "cartão premiado" : "cartões premiados"}, com ${prizesText(result)}. Os cartões com mais acertos aparecem primeiro. Confirme no site da CAIXA.`
+      : `nenhum cartão premiado. O melhor teve ${result.best} ${result.best === 1 ? "acerto" : "acertos"}; a premiação começa na quadra.`);
+  } catch (error) {
+    $("check-error").textContent = error instanceof RangeError ? error.message : "Não foi possível conferir o resultado.";
+    $("check-error").hidden = false;
+    $("draw-input").setAttribute("aria-invalid", "true");
+    $("draw-input").focus();
+  }
+  renderCards();
+});
+$("clear-check").addEventListener("click", () => {
+  resetCheck();
+  currentPage = 0;
+  renderCards();
+  $("draw-input").focus();
+});
 window.addEventListener("beforeprint", () => { if (cards.length) renderCards(true); });
 window.addEventListener("afterprint", () => { if (cards.length) renderCards(); });
 for (const [id, delta] of [["previous-page", -1], ["next-page", 1]]) {
   $(id).addEventListener("click", () => {
     currentPage += delta;
     renderCards();
-    $("results-title").scrollIntoView({ behavior: "smooth", block: "start" });
+    if ($(id).disabled) $(id === "next-page" ? "previous-page" : "next-page").focus({ preventScroll: true });
+    scrollToResults();
   });
+}
+if (restoreArrangement()) {
+  $("card-count").value = cards.length;
+  $("number-count").value = arrangement.size;
+  $("strategy").value = arrangement.strategy;
+  showArrangement(true);
 }
 updateConfiguration();

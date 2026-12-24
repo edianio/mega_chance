@@ -81,10 +81,14 @@ test("coverage ranking matches an independent subset enumeration", () => {
 });
 
 test("large arrangements expose a bound instead of claiming an exact probability", () => {
-  const cards = Array.from({ length: 52 }, () => Array.from({ length: 20 }, (_, i) => i + 1));
-  const result = engine.analyzeCoverage(cards);
+  const card = Array.from({ length: 20 }, (_, i) => i + 1);
+  const largestExact = Math.floor(engine.MAX_COVERAGE_WORK / 38760);
+  const exact = engine.analyzeCoverage(Array(largestExact).fill(card));
+  assert.equal(exact.exact, true);
+  assert.equal(exact.unique, 38760);
+  const result = engine.analyzeCoverage(Array(largestExact + 1).fill(card));
   assert.equal(result.exact, false);
-  assert.equal(result.upperBound, 52 * 38760);
+  assert.equal(result.upperBound, (largestExact + 1) * 38760);
   assert.equal(result.unique, undefined);
 });
 
@@ -93,6 +97,46 @@ test("costs use the current base price for every elementary bet", () => {
   assert.equal(engine.arrangementCost(10, 7).totalCents, 42000);
   assert.equal(engine.arrangementCost(1, 20).cardCostCents, 23256000);
   assert.equal(engine.arrangementCost(10000, 20).totalCents, 232560000000);
+});
+
+test("drawn numbers are read with or without separators and always sorted", () => {
+  const expected = [4, 12, 23, 35, 41, 58];
+  for (const text of ["04 12 23 35 41 58", "58,41,35,23,12,4", "04 - 12 - 23 - 35 - 41 - 58", " 4;12;23;35;41;58 ", "041223354158"]) {
+    assert.deepEqual(engine.parseDraw(text), expected);
+  }
+});
+
+test("invalid drawn numbers are rejected", () => {
+  for (const text of ["", "1 2 3 4 5", "1 2 3 4 5 6 7", "0 1 2 3 4 5", "1 2 3 4 5 61", "1 1 2 3 4 5", "1 2 3 4 5 a", "04122335415", undefined]) {
+    assert.throws(() => engine.parseDraw(text), RangeError, String(text));
+  }
+});
+
+test("prizes of multiple bets match an independent enumeration of every simple bet", () => {
+  const draw = new Set([1, 2, 3, 4, 5, 6]);
+  for (let size = 6; size <= 12; size += 1) {
+    for (let hits = 0; hits <= 6; hits += 1) {
+      const card = [...Array.from({ length: hits }, (_, i) => i + 1), ...Array.from({ length: size - hits }, (_, i) => i + 7)];
+      const expected = { sena: 0, quina: 0, quadra: 0 };
+      for (let mask = 0; mask < 2 ** size; mask += 1) {
+        const bet = card.filter((_, i) => mask & (1 << i));
+        if (bet.length !== 6) continue;
+        const tier = { 6: "sena", 5: "quina", 4: "quadra" }[bet.filter((value) => draw.has(value)).length];
+        if (tier) expected[tier] += 1;
+      }
+      assert.deepEqual(engine.prizesFor(size, hits), expected, `${size} números, ${hits} acertos`);
+    }
+  }
+});
+
+test("checking an arrangement totals hits and prizes across cards", () => {
+  const cards = [[1, 2, 3, 4, 5, 33, 60], [1, 2, 3, 4, 50, 51, 52], [7, 8, 9, 10, 11, 12, 13]];
+  assert.deepEqual(engine.checkCards(cards, [1, 2, 3, 4, 33, 60]), {
+    hits: [6, 4, 0], best: 6, winners: 2, sena: 1, quina: 6, quadra: 3,
+  });
+  assert.throws(() => engine.checkCards([], [1, 2, 3, 4, 5, 6]), RangeError);
+  assert.throws(() => engine.checkCards(cards, [1, 2, 3, 4, 5, 5]), RangeError);
+  assert.throws(() => engine.checkCards(cards, [1, 2, 3, 4, 5, 61]), RangeError);
 });
 
 test("invalid requests are rejected before generation", () => {

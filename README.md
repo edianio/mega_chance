@@ -4,6 +4,12 @@ Gerador local de arranjos da Mega-Sena, em HTML, CSS e JavaScript, sem instalaç
 
 Abra `index.html` no navegador. Informe de 1 a 10.000 cartões e de 6 a 20 números por cartão. O custo total é atualizado abaixo do formulário. Os resultados podem ser copiados, baixados em `.txt` ou impressos; a impressão e a exportação incluem todos os cartões, inclusive os que estão em outras páginas.
 
+O último arranjo gerado fica salvo no `localStorage` do navegador e reaparece ao recarregar a página. Gerar outro arranjo substitui o anterior; o botão de lixeira apaga o arranjo salvo. Nada é enviado para fora do navegador. Para guardar mais de um arranjo, use **Baixar .txt**.
+
+## Conferência
+
+Depois do sorteio, digite as seis dezenas em **Já saiu o resultado?**, com ou sem separadores. A página destaca os acertos, ordena os cartões do maior para o menor número de acertos e soma as apostas simples premiadas com sena, quina e quadra. Um cartão com `k` números e `h` acertos contém `C(h,j) × C(k−h,6−j)` apostas simples com exatamente `j` acertos: seis acertos em um cartão de sete números equivalem a uma sena e seis quinas. O resultado não é buscado automaticamente e a conferência não substitui a da CAIXA.
+
 Abaixo do custo, a página mostra os dias e horários regulares dos sorteios: terças e quintas a partir das 21h e domingos a partir das 11h, no horário de Brasília. Os intervalos entre as datas são de 2, 3 e 2 dias, respectivamente. A informação é estática, consultada em 17/11/2026, com link para o [calendário oficial da CAIXA](https://loterias.caixa.gov.br/Paginas/regras-sorteios.aspx) para conferir alterações e concursos especiais.
 
 ## Algoritmo
@@ -22,7 +28,7 @@ Todas as `C(60,6) = 50.063.860` combinações de seis dezenas têm a mesma proba
 
 Um cartão com `k` números contém `C(k,6)` apostas simples. Cartões completos diferentes podem compartilhar essas apostas: dois cartões de sete números com seis dezenas em comum cobrem 13 resultados de sena, embora sejam cobradas 14 apostas simples. Por isso a estratégia procura diminuir sobreposições. Se nenhum par compartilhar seis ou mais dezenas, a cobertura da sena é máxima para essa quantidade e tamanho de cartões. Nem sempre é possível obter essa propriedade.
 
-A probabilidade correta do arranjo é `quantidade de combinações de seis distintas cobertas / 50.063.860`. Até 2 milhões de apostas simples, a página calcula essa união exatamente com um vetor de bits, indexado pelo ranking combinatório das combinações de seis dezenas. Acima desse limite, exibe somente um limite superior: `min(q × C(k,6), 50.063.860) / 50.063.860`. Esse limite não deve ser interpretado como a probabilidade real. A razão “1 em” exibida é arredondada; o cálculo parte da fração exata.
+A probabilidade correta do arranjo é `quantidade de combinações de seis distintas cobertas / 50.063.860`. Até 20 milhões de apostas simples, a página calcula essa união exatamente com um vetor de bits, indexado pelo ranking combinatório das combinações de seis dezenas. Acima desse limite, exibe somente um limite superior: `min(q × C(k,6), 50.063.860) / 50.063.860`. Esse limite não deve ser interpretado como a probabilidade real. A razão “1 em” exibida é arredondada; o cálculo parte da fração exata.
 
 Para o mesmo orçamento e sem tarifas, cartões simples distintos já atingem a maior cobertura de sena possível por real: marcar mais dezenas aumenta tanto a cobertura nominal quanto o custo na mesma proporção. Não existe uma combinação privilegiada, nem garantia de prêmio. Otimização para prêmios menores é outro problema de cobertura e pode exigir outro algoritmo.
 
@@ -47,7 +53,7 @@ Com Node.js 20 ou posterior:
 node --test algorithm.test.cjs
 ```
 
-Os testes verificam contagem combinatória, amostragem sem reposição mesmo com colisões constantes, uniformidade em universo pequeno, conversão de posições, validade de ambos os modos, cobertura cruzada contra enumeração independente, limites de probabilidade, preços e entradas inválidas.
+Os testes verificam contagem combinatória, amostragem sem reposição mesmo com colisões constantes, uniformidade em universo pequeno, conversão de posições, leitura do resultado, prêmios de cartões múltiplos contra enumeração independente, validade de ambos os modos, cobertura cruzada contra enumeração independente, limites de probabilidade, preços e entradas inválidas.
 
 Para servir localmente, opcionalmente:
 

@@ -139,6 +139,56 @@ test("checking an arrangement totals hits and prizes across cards", () => {
   assert.throws(() => engine.checkCards(cards, [1, 2, 3, 4, 5, 61]), RangeError);
 });
 
+const EXPORTED = [
+  "\ufeffMEGA CHANCE — ARRANJO DE JOGOS",
+  "Gerado em: 17/11/2026, 16:44:25",
+  "Cartões: 3 | Números por cartão: 7",
+  "Estratégia: Reduzir sobreposição (heurística)",
+  "Valor por cartão: R$\u00a042,00",
+  "Valor total: R$\u00a0126,00 (sem tarifa de serviço)",
+  "Preço-base: R$ 6,00 por aposta simples. Fonte: CAIXA, consulta em 17/11/2026.",
+  "Combinações de seis únicas: 21 | Chance de sena: 0,00004195%",
+  "Resultado conferido: 01 - 02 - 03 - 04 - 33 - 60 | 1 sena, 6 quinas e 3 quadras",
+  "",
+  "Cartão 001: 01 - 02 - 03 - 04 - 05 - 33 - 60",
+  "Cartão 002: 01 - 02 - 03 - 04 - 50 - 51 - 52",
+  "Cartão 003: 07 - 08 - 09 - 10 - 11 - 12 - 13",
+  "",
+  "Cartões completos distintos dentro deste arranjo. A geração não registra apostas.",
+].join("\n");
+
+test("an exported file is read back with every card", () => {
+  const expected = {
+    cards: [[1, 2, 3, 4, 5, 33, 60], [1, 2, 3, 4, 50, 51, 52], [7, 8, 9, 10, 11, 12, 13]],
+    size: 7, strategy: "Reduzir sobreposição", date: new Date(2026, 10, 17, 16, 44, 25),
+  };
+  assert.deepEqual(engine.parseArrangement(EXPORTED), expected);
+  assert.deepEqual(engine.parseArrangement(EXPORTED.replaceAll("\n", "\r\n")), expected);
+  const cards = engine.generateCards(1200, 6, "random");
+  const large = ["Gerado em: 01/02/2026, 00:05:09", "Cartões: 1.200 | Números por cartão: 6", "Estratégia: Aleatório sem repetição",
+    ...cards.map((card, i) => `Cartão ${String(i + 1).padStart(3, "0")}: ${card.map((n) => String(n).padStart(2, "0")).join(" - ")}`)].join("\n");
+  assert.deepEqual(engine.parseArrangement(large).cards, cards);
+});
+
+test("incomplete or altered files are rejected instead of being partially checked", () => {
+  const changes = {
+    "sem um cartão no meio": ["Cartão 002: 01 - 02 - 03 - 04 - 50 - 51 - 52\n", ""],
+    "sem o último cartão": ["Cartão 003: 07 - 08 - 09 - 10 - 11 - 12 - 13\n", ""],
+    "dezena a menos": ["07 - 08 - 09", "07 - 09"],
+    "dezena fora do volante": ["51 - 52", "51 - 61"],
+    "dezena repetida": ["51 - 52", "51 - 51"],
+    "texto no lugar da dezena": ["51 - 52", "51 - xx"],
+    "cartão repetido": ["07 - 08 - 09 - 10 - 11 - 12 - 13", "01 - 02 - 03 - 04 - 05 - 33 - 60"],
+    "sem cabeçalho": ["Cartões: 3 | Números por cartão: 7\n", ""],
+    "quantidade inválida": ["Cartões: 3 |", "Cartões: 0 |"],
+  };
+  for (const [name, [from, to]] of Object.entries(changes)) {
+    assert.ok(EXPORTED.includes(from), name);
+    assert.throws(() => engine.parseArrangement(EXPORTED.replace(from, to)), RangeError, name);
+  }
+  for (const text of ["", "lista de compras", undefined]) assert.throws(() => engine.parseArrangement(text), RangeError);
+});
+
 test("invalid requests are rejected before generation", () => {
   for (const count of [0, -1, 1.5, NaN, Infinity, 10001]) assert.throws(() => engine.generateCards(count, 6), RangeError);
   for (const size of [5, 21, 6.5, NaN]) assert.throws(() => engine.generateCards(10, size), RangeError);

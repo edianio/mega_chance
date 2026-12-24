@@ -226,7 +226,32 @@
     return result;
   }
 
-  const api = Object.freeze({ MAX_CARDS, MAX_COVERAGE_WORK, BASE_PRICE_CENTS, TOTAL_OUTCOMES, combinationCount, randomBelow, sampleUniqueRanks, unrankCombination, generateCards, analyzeCoverage, arrangementCost, parseDraw, prizesFor, checkCards });
+  // Lê de volta o .txt exportado pela página. Arquivo incompleto ou alterado é recusado:
+  // um cartão ignorado em silêncio pareceria não premiado.
+  function parseArrangement(text) {
+    const source = typeof text === "string" ? text : "";
+    const header = source.match(/^Cartões: ([\d.]+) \| Números por cartão: (\d+)\s*$/m);
+    const generated = source.match(/^Gerado em: (\d{2})\/(\d{2})\/(\d{4})\D+(\d{2}):(\d{2}):(\d{2})/m);
+    const strategy = source.match(/^Estratégia: (.+?)(?: \(heurística\))?\s*$/m);
+    if (!header || !generated || !strategy) throw new RangeError("Este arquivo não é um arranjo baixado pelo Mega Chance.");
+    const count = Number(header[1].replaceAll(".", ""));
+    const size = Number(header[2]);
+    if (count < 1 || count > MAX_CARDS || size < 6 || size > 20) throw new RangeError("A quantidade de cartões ou de números do arquivo é inválida.");
+    const cards = source.split(/\r?\n/).filter((line) => line.startsWith("Cartão ")).map((line, index) => {
+      const match = line.match(/^Cartão (\d+): (\d{2}(?: - \d{2})*)\s*$/);
+      const card = match ? match[2].split(" - ").map(Number) : [];
+      const valid = match && Number(match[1]) === index + 1 && card.length === size
+        && card.every((value, i) => value >= 1 && value <= 60 && (i === 0 || card[i - 1] < value));
+      if (!valid) throw new RangeError(`O cartão ${String(index + 1).padStart(3, "0")} está faltando ou foi alterado no arquivo.`);
+      return card;
+    });
+    if (cards.length !== count) throw new RangeError(`Arquivo incompleto: ele informa ${count} cartões, mas contém ${cards.length}.`);
+    if (new Set(cards.map(String)).size !== count) throw new RangeError("Há cartões repetidos no arquivo.");
+    const [day, month, year, hour, minute, second] = generated.slice(1).map(Number);
+    return { cards, size, strategy: strategy[1], date: new Date(year, month - 1, day, hour, minute, second) };
+  }
+
+  const api = Object.freeze({ MAX_CARDS, MAX_COVERAGE_WORK, BASE_PRICE_CENTS, TOTAL_OUTCOMES, combinationCount, randomBelow, sampleUniqueRanks, unrankCombination, generateCards, analyzeCoverage, arrangementCost, parseDraw, prizesFor, checkCards, parseArrangement });
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MegaChance = api;
 })(globalThis);

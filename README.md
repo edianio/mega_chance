@@ -4,11 +4,13 @@ Gerador local de arranjos da Mega-Sena, em HTML, CSS e JavaScript, sem instalaç
 
 Abra `index.html` no navegador. Informe de 1 a 10.000 cartões e de 6 a 20 números por cartão. O custo total é atualizado abaixo do formulário. Os resultados podem ser copiados, baixados em `.txt` ou impressos; a impressão e a exportação incluem todos os cartões, inclusive os que estão em outras páginas.
 
-O último arranjo gerado fica salvo no `localStorage` do navegador e reaparece ao recarregar a página. Gerar outro arranjo substitui o anterior; o botão de lixeira apaga o arranjo salvo. Nada é enviado para fora do navegador. Para guardar mais de um arranjo, use **Baixar .txt**.
+O último arranjo gerado fica salvo no `localStorage` do navegador e reaparece ao recarregar a página. Gerar outro arranjo substitui o anterior; o botão de lixeira apaga o arranjo salvo. Nada é enviado para fora do navegador. Para guardar mais de um arranjo, use **Baixar .txt**; o arquivo pode ser reaberto depois para conferência.
 
 ## Conferência
 
 Depois do sorteio, digite as seis dezenas em **Já saiu o resultado?**, com ou sem separadores. A página destaca os acertos, ordena os cartões do maior para o menor número de acertos e soma as apostas simples premiadas com sena, quina e quadra. Um cartão com `k` números e `h` acertos contém `C(h,j) × C(k−h,6−j)` apostas simples com exatamente `j` acertos: seis acertos em um cartão de sete números equivalem a uma sena e seis quinas. O resultado não é buscado automaticamente e a conferência não substitui a da CAIXA.
+
+Para conferir um jogo anterior, use **Abrir .txt** e escolha um arquivo baixado pela página, de qualquer versão. As dezenas digitadas são mantidas ao trocar de arquivo: com um resultado já conferido, o próximo arquivo é conferido assim que abre. Abrir um arquivo não altera o arranjo salvo no navegador; **Fechar arquivo** ou recarregar a página volta a ele. Arquivos incompletos ou alterados são recusados, com a indicação do problema, para que nenhum cartão fique de fora sem aviso. O valor exibido usa o preço-base atual do app.
 
 Abaixo do custo, a página mostra os dias e horários regulares dos sorteios: terças e quintas a partir das 21h e domingos a partir das 11h, no horário de Brasília. Os intervalos entre as datas são de 2, 3 e 2 dias, respectivamente. A informação é estática, consultada em 17/11/2026, com link para o [calendário oficial da CAIXA](https://loterias.caixa.gov.br/Paginas/regras-sorteios.aspx) para conferir alterações e concursos especiais.
 
@@ -53,7 +55,7 @@ Com Node.js 20 ou posterior:
 node --test algorithm.test.cjs
 ```
 
-Os testes verificam contagem combinatória, amostragem sem reposição mesmo com colisões constantes, uniformidade em universo pequeno, conversão de posições, leitura do resultado, prêmios de cartões múltiplos contra enumeração independente, validade de ambos os modos, cobertura cruzada contra enumeração independente, limites de probabilidade, preços e entradas inválidas.
+Os testes verificam contagem combinatória, amostragem sem reposição mesmo com colisões constantes, uniformidade em universo pequeno, conversão de posições, leitura do resultado, leitura dos arquivos `.txt` e recusa dos incompletos ou alterados, prêmios de cartões múltiplos contra enumeração independente, validade de ambos os modos, cobertura cruzada contra enumeração independente, limites de probabilidade, preços e entradas inválidas.
 
 Para servir localmente, opcionalmente:
 

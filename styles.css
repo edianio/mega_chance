@@ -1642,6 +1642,18 @@ h2 {
   padding: 0 18px;
 }
 
+.results-heading p {
+  overflow-wrap: anywhere;
+}
+
+.results>.form-error {
+  margin: 0 0 18px;
+}
+
+.empty-state p+p {
+  margin-top: 6px;
+}
+
 .check-form .form-error {
   flex-basis: 100%;
   margin: 0;
@@ -1686,6 +1698,10 @@ h2 {
 
   .check-controls {
     width: 100%;
+  }
+
+  .result-actions {
+    flex-wrap: wrap;
   }
 
   .check-controls input {

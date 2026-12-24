@@ -10,6 +10,7 @@ const listing = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 const STRATEGIES = { coverage: "Reduzir sobreposição", random: "Aleatório sem repetição" };
 const RESULT_ACTIONS = ["copy-all", "download", "print", "clear"];
 const STORAGE_KEY = "mega-chance:arranjo";
+const MAX_FILE_BYTES = 5000000;
 const PAGE_SIZE = 24;
 let cards = [];
 let arrangement = null;
@@ -241,7 +242,7 @@ function restoreArrangement() {
     const date = new Date(saved.date);
     const unique = new Set(saved.cards.map(String)).size === saved.cards.length;
     if (!unique || !Object.hasOwn(STRATEGIES, saved.strategy) || Number.isNaN(date.getTime())) return false;
-    arrangement = { size, strategy: saved.strategy, cost: engine.arrangementCost(saved.cards.length, size), coverage, date };
+    arrangement = { size, strategy: saved.strategy, cost: engine.arrangementCost(saved.cards.length, size), coverage, date, saved: true };
     cards = saved.cards;
     return true;
   } catch {
@@ -258,27 +259,67 @@ function resetCheck() {
   $("clear-check").hidden = true;
 }
 
-function showArrangement(saved) {
-  const { size, strategy, coverage, date } = arrangement;
+function updateClearButton() {
+  const label = arrangement?.file ? "Fechar arquivo" : "Apagar arranjo";
+  $("clear").title = label;
+  $("clear").setAttribute("aria-label", label);
+  $("clear").querySelector("use").setAttribute("href", arrangement?.file ? "#i-close" : "#i-trash");
+}
+
+function showArrangement() {
+  const { size, strategy, coverage, date, saved, file } = arrangement;
   currentPage = 0;
   resetCheck();
+  $("open-error").hidden = true;
   $("empty-state").hidden = true;
   $("result-badge").textContent = `${integer.format(cards.length)} ${cards.length === 1 ? "jogo único" : "jogos únicos"}`;
   $("result-badge").hidden = false;
-  $("result-description").textContent = `${size} números por cartão · ${STRATEGIES[strategy]} · Gerado em ${dateTime.format(date)}`;
-  $("save-status").textContent = saved
+  $("result-description").textContent = `${file ? `Arquivo ${file} · ` : ""}${size} números por cartão · ${STRATEGIES[strategy]} · Gerado em ${dateTime.format(date)}`;
+  $("save-status").textContent = file
+    ? "Aberto de um arquivo, sem alterar o arranjo salvo neste navegador."
+    : saved
     ? "Arranjo salvo neste navegador."
     : "Não foi possível salvar neste navegador: baixe o .txt para não perder os cartões.";
   $("result-footnote").hidden = false;
   $("check-form").hidden = false;
   RESULT_ACTIONS.forEach((id) => { $(id).disabled = false; });
   updateGenerateLabel();
+  updateClearButton();
   renderCoverage(coverage);
   renderCards();
 }
 
+// Um resultado costuma servir para vários arquivos: mantém as dezenas ao trocar de arranjo.
+function switchArrangement() {
+  const checked = check !== null;
+  const draw = checked ? numbersText(check.draw, " ") : $("draw-input").value;
+  showArrangement();
+  $("draw-input").value = draw;
+  if (checked) checkDraw(draw);
+}
+
+async function openArrangement(file) {
+  $("open-error").hidden = true;
+  try {
+    if (file.size > MAX_FILE_BYTES) throw new RangeError("O arquivo é grande demais para ser um arranjo do Mega Chance.");
+    const opened = engine.parseArrangement(await file.text());
+    const strategy = Object.keys(STRATEGIES).find((key) => STRATEGIES[key] === opened.strategy);
+    if (!strategy) throw new RangeError("A estratégia informada no arquivo não é reconhecida.");
+    const coverage = engine.analyzeCoverage(opened.cards);
+    if (arrangement && !arrangement.file && !arrangement.saved
+      && !window.confirm("O arranjo atual não está salvo neste navegador e será perdido. Abrir o arquivo mesmo assim?")) return;
+    cards = opened.cards;
+    arrangement = { size: opened.size, strategy, cost: engine.arrangementCost(cards.length, opened.size), coverage, date: opened.date, file: file.name };
+    switchArrangement();
+    notify(`Arquivo aberto: ${integer.format(cards.length)} ${cards.length === 1 ? "cartão" : "cartões"}.`);
+    if (!check) $("draw-input").focus();
+  } catch (error) {
+    $("open-error").textContent = `${file.name}: ${error instanceof RangeError ? error.message : "não foi possível ler o arquivo."}`;
+    $("open-error").hidden = false;
+  }
+}
+
 function clearArrangement() {
-  forgetArrangement();
   cards = [];
   arrangement = null;
   currentPage = 0;
@@ -289,6 +330,7 @@ function clearArrangement() {
   $("result-description").textContent = "Seu próximo arranjo aparece aqui.";
   $("empty-state").hidden = false;
   updateGenerateLabel();
+  updateClearButton();
 }
 
 function updateGenerateLabel() {
@@ -323,7 +365,8 @@ $("generator-form").addEventListener("submit", async (event) => {
     const coverage = engine.analyzeCoverage(generated);
     cards = generated;
     arrangement = { size, strategy, cost: engine.arrangementCost(count, size), coverage, date: new Date() };
-    showArrangement(saveArrangement());
+    arrangement.saved = saveArrangement();
+    showArrangement();
     generatedNow = true;
     $("generation-status").textContent = `${integer.format(count)} cartões únicos gerados. Valor total: ${money(arrangement.cost.totalCents)}.`;
   } catch (error) {
@@ -364,15 +407,28 @@ $("download").addEventListener("click", () => {
   notify("Arquivo do arranjo preparado.");
 });
 $("print").addEventListener("click", () => window.print());
+$("open").addEventListener("click", () => $("open-file").click());
+$("open-file").addEventListener("change", (event) => {
+  const [file] = event.currentTarget.files;
+  if (file) openArrangement(file);
+  // Permite escolher o mesmo arquivo de novo.
+  event.currentTarget.value = "";
+});
 $("clear").addEventListener("click", () => {
+  if (arrangement.file) {
+    if (restoreArrangement()) switchArrangement();
+    else clearArrangement();
+    $("open").focus();
+    notify("Arquivo fechado.");
+    return;
+  }
   if (!window.confirm("Apagar este arranjo? Os cartões não poderão ser recuperados.")) return;
+  forgetArrangement();
   clearArrangement();
   $("generate-button").focus();
   notify("Arranjo apagado.");
 });
-$("check-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const typed = $("draw-input").value;
+function checkDraw(typed) {
   resetCheck();
   $("draw-input").value = typed;
   currentPage = 0;
@@ -393,6 +449,11 @@ $("check-form").addEventListener("submit", (event) => {
     $("draw-input").focus();
   }
   renderCards();
+}
+
+$("check-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  checkDraw($("draw-input").value);
 });
 $("clear-check").addEventListener("click", () => {
   resetCheck();
@@ -414,6 +475,6 @@ if (restoreArrangement()) {
   $("card-count").value = cards.length;
   $("number-count").value = arrangement.size;
   $("strategy").value = arrangement.strategy;
-  showArrangement(true);
+  showArrangement();
 }
 updateConfiguration();

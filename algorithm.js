@@ -2,7 +2,7 @@
   "use strict";
 
   const MAX_CARDS = 10000;
-  const MAX_COVERAGE_WORK = 2000000;
+  const MAX_COVERAGE_WORK = 20000000;
   const BASE_PRICE_CENTS = 600;
   const choose = Array.from({ length: 61 }, () => Array(61).fill(0n));
   for (let n = 0; n <= 60; n += 1) {
@@ -183,7 +183,50 @@
     return { simpleBetsPerCard, cardCostCents, totalCents: cardCostCents * count };
   }
 
-  const api = Object.freeze({ MAX_CARDS, MAX_COVERAGE_WORK, BASE_PRICE_CENTS, TOTAL_OUTCOMES, combinationCount, randomBelow, sampleUniqueRanks, unrankCombination, generateCards, analyzeCoverage, arrangementCost });
+  function parseDraw(text) {
+    if (typeof text !== "string" || /[^\d\s,;.|–—-]/.test(text)) {
+      throw new RangeError("Use apenas números para informar as dezenas sorteadas.");
+    }
+    const groups = text.match(/\d+/g) ?? [];
+    // Teclados numéricos de celular podem não ter espaço: aceita 12 dígitos seguidos.
+    const tokens = groups.length === 1 && groups[0].length === 12 ? groups[0].match(/\d{2}/g) : groups;
+    const numbers = tokens.map(Number);
+    if (numbers.length !== 6) throw new RangeError("Informe exatamente seis dezenas sorteadas.");
+    if (numbers.some((value) => value < 1 || value > 60)) throw new RangeError("As dezenas sorteadas devem estar entre 01 e 60.");
+    if (new Set(numbers).size !== 6) throw new RangeError("Há dezenas repetidas no resultado informado.");
+    return numbers.sort((a, b) => a - b);
+  }
+
+  // Um cartão múltiplo pode ter várias apostas simples premiadas ao mesmo tempo.
+  function prizesFor(numbersPerCard, hits) {
+    if (!Number.isInteger(numbersPerCard) || numbersPerCard < 6 || numbersPerCard > 20 || !Number.isInteger(hits) || hits < 0 || hits > 6) {
+      throw new RangeError("Quantidade de acertos inválida.");
+    }
+    const misses = numbersPerCard - hits;
+    const winning = (matches) => smallChoose[hits][matches] * smallChoose[misses][6 - matches];
+    return { sena: winning(6), quina: winning(5), quadra: winning(4) };
+  }
+
+  function checkCards(cards, draw) {
+    if (!Array.isArray(cards) || cards.length === 0) throw new RangeError("Nenhum cartão para conferir.");
+    if (!Array.isArray(draw) || new Set(draw).size !== 6 || draw.length !== 6 || draw.some((value) => !Number.isInteger(value) || value < 1 || value > 60)) {
+      throw new RangeError("Resultado inválido.");
+    }
+    const drawn = masksFor(draw);
+    const result = { hits: [], best: 0, winners: 0, sena: 0, quina: 0, quadra: 0 };
+    for (const card of cards) {
+      const masks = masksFor(card);
+      const hits = popcount(masks[0] & drawn[0]) + popcount(masks[1] & drawn[1]);
+      const prizes = prizesFor(card.length, hits);
+      result.hits.push(hits);
+      result.best = Math.max(result.best, hits);
+      if (hits >= 4) result.winners += 1;
+      for (const tier of ["sena", "quina", "quadra"]) result[tier] += prizes[tier];
+    }
+    return result;
+  }
+
+  const api = Object.freeze({ MAX_CARDS, MAX_COVERAGE_WORK, BASE_PRICE_CENTS, TOTAL_OUTCOMES, combinationCount, randomBelow, sampleUniqueRanks, unrankCombination, generateCards, analyzeCoverage, arrangementCost, parseDraw, prizesFor, checkCards });
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.MegaChance = api;
 })(globalThis);
